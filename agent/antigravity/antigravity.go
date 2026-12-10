@@ -103,6 +103,38 @@ func normalizeMode(raw string) string {
 
 func (a *Agent) Name() string { return "antigravity" }
 
+// WorkspaceAgentOptions preserves project configuration when the engine
+// creates an agent for another workspace. Providers are wired by the engine;
+// sessionEnv belongs to individual sessions and must not be inherited.
+func (a *Agent) WorkspaceAgentOptions() map[string]any {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+
+	opts := map[string]any{"mode": a.mode}
+	if a.cmd != "" {
+		opts["cmd"] = append([]string{a.cmd}, a.cliExtraArgs...)
+	}
+	if a.model != "" {
+		opts["model"] = a.model
+	}
+	if a.effort != "" {
+		opts["reasoning_effort"] = a.effort
+	}
+	if a.timeout > 0 {
+		opts["timeout_mins"] = int64(a.timeout / time.Minute)
+	}
+	if len(a.configEnv) > 0 {
+		env := make(map[string]string, len(a.configEnv))
+		for _, entry := range a.configEnv {
+			if key, value, ok := strings.Cut(entry, "="); ok {
+				env[key] = value
+			}
+		}
+		opts["env"] = env
+	}
+	return opts
+}
+
 func (a *Agent) SetWorkDir(dir string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
